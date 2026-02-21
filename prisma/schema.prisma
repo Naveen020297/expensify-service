@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  username     String        @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime      @default(now())
+  categories   Category[]    @relation("CreatedCategories")
+  groupsOwned  Group[]       @relation("GroupOwner")
+  memberships  GroupMember[]
+  overrides    GroupMemberOverride[]
+  expenses     Expense[]     @relation("CreatedExpenses")
+  splits       ExpenseSplit[]
+}
+
+enum CategoryType {
+  PERSONAL
+  SHARED
+}
+
+enum IconType {
+  IMAGE
+  LETTER
+}
+
+model Category {
+  id           String       @id @default(uuid())
+  type         CategoryType
+  name         String
+  parentId     String?
+  parent       Category?    @relation("SubCategories", fields: [parentId], references: [id])
+  children     Category[]   @relation("SubCategories")
+  isCustom     Boolean      @default(false)
+  createdBy    String?
+  creator      User?        @relation("CreatedCategories", fields: [createdBy], references: [id])
+  createdAt    DateTime     @default(now())
+  iconType     IconType     @default(LETTER)
+  iconImageUrl String?
+  iconLetter   String?
+  expenses     Expense[]
+}
+
+model Group {
+  id        String        @id @default(uuid())
+  name      String
+  ownerId   String
+  owner     User          @relation("GroupOwner", fields: [ownerId], references: [id])
+  members   GroupMember[]
+  overrides GroupMemberOverride[]
+  expenses  Expense[]
+  createdAt DateTime      @default(now())
+}
+
+model GroupMember {
+  id       String  @id @default(uuid())
+  groupId  String
+  group    Group   @relation(fields: [groupId], references: [id])
+  userId   String
+  user     User    @relation(fields: [userId], references: [id])
+  isActive Boolean @default(true)
+
+  @@unique([groupId, userId])
+}
+
+model GroupMemberOverride {
+  id       String  @id @default(uuid())
+  groupId  String
+  group    Group   @relation(fields: [groupId], references: [id])
+  userId   String
+  user     User    @relation(fields: [userId], references: [id])
+  month    String  // "YYYY-MM"
+  isActive Boolean
+
+  @@unique([groupId, userId, month])
+}
+
+enum QuantityUnit {
+  kg
+  g
+  l
+  ml
+  piece
+  pack
+  hour
+  km
+  month
+}
+
+enum CurrencyCode {
+  INR
+  USD
+  EUR
+}
+
+enum ExpenseType {
+  PERSONAL
+  SHARED
+}
+
+model Expense {
+  id           String       @id @default(uuid())
+  type         ExpenseType
+  categoryId   String
+  category     Category     @relation(fields: [categoryId], references: [id])
+  label        String
+  quantity     Float
+  quantityUnit QuantityUnit
+  pricePerUnit Float
+  currency     CurrencyCode
+  totalAmount  Float
+  notes        String?
+  expenseDate  DateTime
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  createdBy    String
+  creator      User         @relation("CreatedExpenses", fields: [createdBy], references: [id])
+  
+  // Shared fields
+  groupId      String?
+  group        Group?       @relation(fields: [groupId], references: [id])
+  splits       ExpenseSplit[]
+}
+
+model ExpenseSplit {
+  id           String  @id @default(uuid())
+  expenseId    String
+  expense      Expense @relation(fields: [expenseId], references: [id])
+  memberUserId String
+  memberUser   User    @relation(fields: [memberUserId], references: [id])
+  shareAmount  Float
+  included     Boolean @default(true)
+
+  @@unique([expenseId, memberUserId])
+}
